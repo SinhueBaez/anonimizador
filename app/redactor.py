@@ -21,7 +21,7 @@ def remaining(path: str, values: list[str]) -> list[str]:
 
 
 if __name__ == "__main__":
-    targets = ["John Smith", "john.smith@example.com", "555-123-4567"]
+    targets = ["Juan Pérez", "juan.perez@ejemplo.com", "555-123-4567"]
     redact_pdf("samples/sample.pdf", "samples/redacted.pdf", targets)
     left = remaining("samples/redacted.pdf", targets)
     print("Still present:", left or "none")
