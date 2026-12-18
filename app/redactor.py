@@ -31,21 +31,20 @@ def _find_rects(page: pymupdf.Page, value: str) -> list[pymupdf.Rect]:
             rects.append(pymupdf.Rect(r.x0 + INSET, r.y0, r.x1 - INSET, r.y1))
     return rects
 
-
 def redact_pdf(input_path: str, output_path: str, values: list[str]) -> None:
-    doc = pymupdf.open(input_path)
-    for page in doc:
-        for value in values:
-            for rect in _find_rects(page, value):
-                page.add_redact_annot(rect, fill=(0, 0, 0))
-        page.apply_redactions()
-    doc.set_metadata({})
-    doc.save(output_path, garbage=4, deflate=True)
+    with pymupdf.open(input_path) as doc:
+        for page in doc:
+            for value in values:
+                for rect in _find_rects(page, value):
+                    page.add_redact_annot(rect, fill=(0, 0, 0))
+            page.apply_redactions()
+        doc.set_metadata({})
+        doc.save(output_path, garbage=4, deflate=True)
+
 
 def remaining(path: str, values: list[str]) -> list[str]:
-    """Return the values that still appear in the PDF text."""
-    doc = pymupdf.open(path)
-    text = " ".join(page.get_text() for page in doc)
+    with pymupdf.open(path) as doc:
+        text = " ".join(page.get_text() for page in doc)
     return [v for v in values if re.search(re.escape(v), text, re.IGNORECASE)]
 
 

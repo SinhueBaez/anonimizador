@@ -30,14 +30,19 @@ class Entity(BaseModel):
     text: str
     type: str
 
+_client = None
 
-def extract_text(pdf_path: str) -> str:
-    doc = pymupdf.open(pdf_path)
-    return "\n\n".join(page.get_text() for page in doc)
-
+def _get_client():
+    global _client
+    if _client is None:
+        _client = genai.Client(
+            api_key=os.environ["GEMINI_API_KEY"],
+            http_options=types.HttpOptions(timeout=60_000),  # milliseconds
+        )
+    return _client
 
 def detect_personal_data(pdf_path: str) -> list[str]:
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+    client = _get_client()
     response = client.models.generate_content(
         model=MODEL,
         contents=extract_text(pdf_path),
@@ -50,3 +55,8 @@ def detect_personal_data(pdf_path: str) -> list[str]:
     entities: list[Entity] = response.parsed or []
     values = {e.text.strip() for e in entities if e.text.strip()}
     return sorted(values, key=len, reverse=True)  # longest first
+
+def extract_text(pdf_path: str) -> str:
+    with pymupdf.open(pdf_path) as doc:
+        return "\n\n".join(page.get_text() for page in doc)
+
