@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anonimizador PDF (Beta)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 480px; margin: 3rem auto; padding: 0 1rem; }
+    label, input, button { display: block; width: 100%; margin-top: .75rem; box-sizing: border-box; }
+    button { padding: .6rem; cursor: pointer; }
+    #status { margin-top: 1rem; min-height: 1.5rem; }
+    .error { color: #b00020; }
+    .warn { color: #8a5a00; }
+  </style>
+</head>
+<body>
+  <h1>Anonimizador PDF (Beta)</h1>
+  <p>Carga un PDF para obtener una copia censurada. Solo documentos de prueba.</p>
+  <form id="form">
+    <label for="password">Contraseña</label>
+    <input id="password" name="password" type="password" required>
+    <label for="file">Archivo PDF (max 10 MB)</label>
+    <input id="file" name="file" type="file" accept="application/pdf" required>
+    <button id="submit" type="submit">Anonimiza</button>
+  </form>
+  <div id="status"></div>
+
+  <script>
+    const form = document.getElementById("form");
+    const statusEl = document.getElementById("status");
+    const button = document.getElementById("submit");
+
+    function setStatus(text, cls = "") {
+      statusEl.textContent = text;
+      statusEl.className = cls;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const file = document.getElementById("file").files[0];
+      button.disabled = true;
+      setStatus("Processing...");
+
+      try {
+        const res = await fetch("/anonymize", { method: "POST", body: new FormData(form) });
+        if (!res.ok) {
+          let msg = "Something went wrong.";
+          try { msg = (await res.json()).detail || msg; } catch {}
+          setStatus(msg, "error");
+          return;
+        }
+        const redacted = res.headers.get("X-Redacted-Count");
+        const left = Number(res.headers.get("X-Unredacted-Count") || 0);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "redacted_" + file.name;
+        a.click();
+        URL.revokeObjectURL(url);
+
+        if (left > 0) {
+          setStatus(`Listo, pero ${left} valor(es) detectado(s) están aún en el texto. Revisa el archivo.`, "aviso");
+        } else {
+          setStatus(`Listo. ${redacted} elemento(s) censurados. Revisa el archivo antes de compartirlo.`);
+        }
+      } catch {
+        setStatus("Error de red.", "error");
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
