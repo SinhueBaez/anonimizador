@@ -4,17 +4,59 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Anonimizador PDF (Beta)</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 480px; margin: 3rem auto; padding: 0 1rem; }
+  <style>   
+    body {
+        font-family: system-ui, sans-serif;
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 3rem 1rem 1rem;
+        min-height: 100vh;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+    }
     label, input, button { display: block; width: 100%; margin-top: .75rem; box-sizing: border-box; }
     button { padding: .6rem; cursor: pointer; }
     #status { margin-top: 1rem; min-height: 1.5rem; }
     .error { color: #b00020; }
     .warn { color: #8a5a00; }
+    main { flex: 1; }
+    footer {
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid #ccc;
+    font-size: .85rem;
+    color: #666;
+    text-align: center;
+    }
+    input {
+    padding: .50rem;
+    font-size: 1rem;
+    }
+
+    input[type="file"] {
+    padding: .5rem;
+    font-size: 1rem;
+    }
+
+    input[type="file"]::file-selector-button {
+    padding: .75rem 1rem;
+    margin-right: .75rem;
+    font-size: 1rem;
+    border: 1px solid #888;
+    border-radius: 6px;
+    background: #f0f0f0;
+    cursor: pointer;
+    }
+
+    input[type="file"]::file-selector-button:hover {
+    background: #e2e2e2;
+    }
   </style>
 </head>
 <body>
-  <h1>Anonimizador PDF (Beta)</h1>
+  <main>
+  <h1>Anonimizador PDF (Beta - 18/12/2026)</h1>
   <p>Carga un PDF para obtener una copia censurada. Solo documentos de prueba.</p>
   <form id="form">
     <label for="password">Contraseña</label>
@@ -24,6 +66,8 @@
     <button id="submit" type="submit">Anonimiza</button>
   </form>
   <div id="status"></div>
+  </main>
+  <footer><p>&copy; 2026 Sinhué Báez. Todos los derechos reservados.</p></footer>
 
   <script>
     const form = document.getElementById("form");
