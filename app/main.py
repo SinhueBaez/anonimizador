@@ -62,8 +62,11 @@ def anonymize(
                 422, "No hay texto extraible. Los PDFs escaneados no tienen soporte aún."
             )
         values = detect_personal_data(src)
-        redact_pdf(src, dst, values)
+        scanned = redact_pdf(src, dst, values)
+        if scanned:
+            print(f"Las páginas {scanned} no tienen capa de texto; por lo que no fueron censuradas (necesitan proceso OCR).")
         leftover = remaining(dst, values)
+        print("Still present:", leftover or "none")
     except HTTPException:
         shutil.rmtree(workdir, ignore_errors=True)
         raise

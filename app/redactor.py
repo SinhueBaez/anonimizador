@@ -41,6 +41,7 @@ def redact_pdf(input_path: str, output_path: str, values: list[str]) -> list[int
     with pymupdf.open(input_path) as doc:
         if doc.needs_pass:
             raise ValueError("Encrypted PDF")
+
         for page in doc:
             if not page.get_text("words"):
                 no_text_pages.append(page.number + 1)
@@ -48,8 +49,23 @@ def redact_pdf(input_path: str, output_path: str, values: list[str]) -> list[int
                 for rect in page.search_for(value):
                     page.add_redact_annot(rect, fill=(0, 0, 0))
             page.apply_redactions()
-        doc.scrub()          # metadata, XMP, attachments, links, JS, hidden text
-        doc.set_toc([])      # bookmarks
+
+        # Clean everything outside the visible page text
+        doc.scrub(
+            metadata=True,        # classic Info dictionary
+            xml_metadata=True,    # XMP metadata
+            attached_files=True,  # file attachment annotations
+            embedded_files=True,  # embedded files
+            remove_links=True,    # links, e.g. mailto: with the email
+            javascript=True,
+            reset_fields=True,    # form field values
+            reset_responses=True, # annotation replies / comments
+            hidden_text=True,
+            thumbnails=True,
+            clean_pages=True,
+        )
+        doc.set_toc([])           # bookmarks can contain names
+
         doc.save(output_path, garbage=4, deflate=True)
     return no_text_pages
 
@@ -59,6 +75,17 @@ def remaining(path: str, values: list[str]) -> list[str]:
         text = _clean(" ".join(p.get_text() for p in doc))
     return [v for v in values if _clean(v) in text]
 
+def leftovers(path: str) -> dict:
+    with pymupdf.open(path) as doc:
+        return {
+            "metadata": {k: v for k, v in (doc.metadata or {}).items() if v and k != "format"},
+            "xmp": bool(doc.get_xml_metadata().strip()),
+            "embedded_files": doc.embfile_count(),
+            "bookmarks": len(doc.get_toc()),
+            "links": sum(len(p.get_links()) for p in doc),
+            "annotations": sum(len(list(p.annots())) for p in doc),
+            "form_fields": sum(len(list(p.widgets())) for p in doc),
+        }
 
 if __name__ == "__main__":
     targets = ["Juan Pérez", "juan.perez@ejemplo.com", "555-123-4567"]
