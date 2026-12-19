@@ -5,6 +5,33 @@ import unicodedata
 # INSET = 0.5  # points trimmed from the left/right edge of each box
 INSET = 2.0
 
+PATTERNS = {
+    "phone": re.compile(
+        r'(?:\+?54\s?9?\s?)?(?:\(?0?\d{2,4}\)?[\s.-]?)?(?:15[\s.-]?)?\d{3,4}[\s.-]?\d{4}'
+    ),
+    "dni_cuit_cuil": re.compile(
+        r'\b(?:\d{2}-)?\d{7,8}(?:-\d)?\b|\b\d{1,2}\.\d{3}\.\d{3}\b'
+    ),
+    "plate": re.compile(
+        r'\b[A-Z]{2}\s?\d{3}\s?[A-Z]{2}\b|\b[A-Z]{3}\s?\d{3}\b'
+    ),
+    "handle_email": re.compile(
+        r'@[a-zA-Z0-9_.]+|[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+'
+    ),
+}
+
+def find_pii(text: str) -> set[str]:
+    """Run every pattern line by line (so numbers in neighboring lines or
+    table cells don't get glued together) and return the matched strings."""
+    found = set()
+    for line in text.splitlines():
+        for pat in PATTERNS.values():
+            for m in pat.finditer(line):
+                s = " ".join(m.group().split()).rstrip(".,;:-")
+                if s:
+                    found.add(s)
+    return found
+
 def _norm(s: str) -> str:
     """Lowercase and strip punctuation at both ends, keeping accents."""
     return re.sub(r"^\W+|\W+$", "", s).casefold()
@@ -35,7 +62,8 @@ def _find_rects(page: pymupdf.Page, value: str) -> list[pymupdf.Rect]:
             rects.append(pymupdf.Rect(r.x0 + INSET, r.y0, r.x1 - INSET, r.y1))
     return rects
 
-def redact_pdf(input_path: str, output_path: str, values: list[str]) -> list[int]:
+def redact_pdf(input_path: str, output_path: str, values: list[str],
+               use_patterns: bool = True) -> list[int]:
     """Returns page numbers with no text layer (likely scans)."""
     no_text_pages = []
     with pymupdf.open(input_path) as doc:
@@ -45,30 +73,35 @@ def redact_pdf(input_path: str, output_path: str, values: list[str]) -> list[int
         for page in doc:
             if not page.get_text("words"):
                 no_text_pages.append(page.number + 1)
-            for value in values:
+
+            page_values = set(values)
+            if use_patterns:
+                page_values |= find_pii(page.get_text())
+
+            for value in page_values:
                 for rect in page.search_for(value):
                     page.add_redact_annot(rect, fill=(0, 0, 0))
             page.apply_redactions()
 
-        # Clean everything outside the visible page text
         doc.scrub(
-            metadata=True,        # classic Info dictionary
-            xml_metadata=True,    # XMP metadata
-            attached_files=True,  # file attachment annotations
-            embedded_files=True,  # embedded files
-            remove_links=True,    # links, e.g. mailto: with the email
-            javascript=True,
-            reset_fields=True,    # form field values
-            reset_responses=True, # annotation replies / comments
-            hidden_text=True,
-            thumbnails=True,
-            clean_pages=True,
+            metadata=True, xml_metadata=True, attached_files=True,
+            embedded_files=True, remove_links=True, javascript=True,
+            reset_fields=True, reset_responses=True, hidden_text=True,
+            thumbnails=True, clean_pages=True,
         )
-        doc.set_toc([])           # bookmarks can contain names
-
+        doc.set_toc([])
         doc.save(output_path, garbage=4, deflate=True)
     return no_text_pages
 
+def remaining_patterns(path: str) -> dict[str, int]:
+    """Re-run the detectors on the OUTPUT. Returns counts per category
+    (never the values, so nothing sensitive gets printed or logged)."""
+    with pymupdf.open(path) as doc:
+        lines = [l for p in doc for l in p.get_text().splitlines()]
+    return {
+        name: sum(len(pat.findall(line)) for line in lines)
+        for name, pat in PATTERNS.items()
+    }
 
 def remaining(path: str, values: list[str]) -> list[str]:
     with pymupdf.open(path) as doc:
@@ -92,3 +125,4 @@ if __name__ == "__main__":
     redact_pdf("samples/sample.pdf", "samples/redacted.pdf", targets)
     left = remaining("samples/redacted.pdf", targets)
     print("Still present:", left or "none")
+    print("Pattern hits left:", remaining_patterns(out))   # expect all zeros
