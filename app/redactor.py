@@ -1,5 +1,6 @@
 import re
 import pymupdf
+import unicodedata
 
 # INSET = 0.5  # points trimmed from the left/right edge of each box
 INSET = 2.0
@@ -7,6 +8,9 @@ INSET = 2.0
 def _norm(s: str) -> str:
     """Lowercase and strip punctuation at both ends, keeping accents."""
     return re.sub(r"^\W+|\W+$", "", s).casefold()
+
+def _clean(s: str) -> str:
+    return " ".join(unicodedata.normalize("NFKC", s).split()).casefold()
 
 
 def _find_rects(page: pymupdf.Page, value: str) -> list[pymupdf.Rect]:
@@ -16,7 +20,7 @@ def _find_rects(page: pymupdf.Page, value: str) -> list[pymupdf.Rect]:
     if not target:
         return []
 
-    rects = []
+    rects = [] 
     n = len(target)
     for i in range(len(words) - n + 1):
         if norm[i:i + n] != target:
@@ -31,21 +35,29 @@ def _find_rects(page: pymupdf.Page, value: str) -> list[pymupdf.Rect]:
             rects.append(pymupdf.Rect(r.x0 + INSET, r.y0, r.x1 - INSET, r.y1))
     return rects
 
-def redact_pdf(input_path: str, output_path: str, values: list[str]) -> None:
+def redact_pdf(input_path: str, output_path: str, values: list[str]) -> list[int]:
+    """Returns page numbers with no text layer (likely scans)."""
+    no_text_pages = []
     with pymupdf.open(input_path) as doc:
+        if doc.needs_pass:
+            raise ValueError("Encrypted PDF")
         for page in doc:
+            if not page.get_text("words"):
+                no_text_pages.append(page.number + 1)
             for value in values:
-                for rect in _find_rects(page, value):
+                for rect in page.search_for(value):
                     page.add_redact_annot(rect, fill=(0, 0, 0))
             page.apply_redactions()
-        doc.set_metadata({})
+        doc.scrub()          # metadata, XMP, attachments, links, JS, hidden text
+        doc.set_toc([])      # bookmarks
         doc.save(output_path, garbage=4, deflate=True)
+    return no_text_pages
 
 
 def remaining(path: str, values: list[str]) -> list[str]:
     with pymupdf.open(path) as doc:
-        text = " ".join(page.get_text() for page in doc)
-    return [v for v in values if re.search(re.escape(v), text, re.IGNORECASE)]
+        text = _clean(" ".join(p.get_text() for p in doc))
+    return [v for v in values if _clean(v) in text]
 
 
 if __name__ == "__main__":
