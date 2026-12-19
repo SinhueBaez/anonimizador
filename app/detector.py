@@ -12,8 +12,8 @@ SYSTEM_PROMPT = """Tu rol es identificar datos personales en documentos de texto
 
 Regresa cada ocurrencia de: nombres de personas imputadas y víctimas,
 apellidos de personas imputadas y víctimas en caso de que aparezcan sin nombres, 
-domicilios, números de tarjeta o cuentas de banco, direcciones IPs, usuarios de redes sociales,
-fechas de nacimiento y firmas escritas como texto.
+domicilios, números de tarjeta o cuentas de banco, direcciones IPs, nombre de usuario, usuario, 
+user ID, usuario de chat room, fechas de nacimiento y firmas escritas como texto.
 
 Reglas:
 - Copia cada valor exactamente como aparece, sin correcciones.
