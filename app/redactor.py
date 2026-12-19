@@ -1,3 +1,4 @@
+import ipaddress
 import re
 import pymupdf
 import unicodedata
@@ -17,6 +18,14 @@ PATTERNS = {
     ),
     "handle_email": re.compile(
         r'@[a-zA-Z0-9_.]+|[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+'
+    ),
+    "IMEI_RE": re.compile(r'\b\d{2}[\s-]?\d{6}[\s-]?\d{6}[\s-]?\d\b'),
+    "IPV4_RE": re.compile(
+    r'(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}'
+    r'(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?!\.?\d)'
+    ),
+    "IPV6_CAND_RE": re.compile(
+    r'(?<![\w:.])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![\w:])'
     ),
 }
 
