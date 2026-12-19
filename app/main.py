@@ -15,9 +15,9 @@ from app.redactor import redact_pdf, remaining
 
 load_dotenv()
 
-MAX_BYTES = 20 * 1024 * 1024  # 20 MB
+MAX_BYTES = 10 * 1024 * 1024  # 10 MB
 STATIC_DIR = Path(__file__).parent / "static"
-MAX_PAGES = 50
+MAX_PAGES = 110
 _slots = threading.BoundedSemaphore(2)  # at most 2 documents at once
 
 app = FastAPI(title="PDF Anonymizer MVP")
@@ -42,7 +42,7 @@ def anonymize(
 
     data = file.file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
-        raise HTTPException(413, "El archivo es mayor a 20 MB.")
+        raise HTTPException(413, "El archivo es mayor a 10 MB.")
     if not data.startswith(b"%PDF"):
         raise HTTPException(400, "El archivo no es un PDF.")
     if not _slots.acquire(blocking=False):
